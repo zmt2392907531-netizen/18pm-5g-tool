@@ -13,6 +13,7 @@ jobs:
         run: |
           curl -L "https://muse.ai/files/1488546137679959/1634371335397162/sktbd59srfprpy0qr8b92gok/18PM-5G-__.zip" -o source.zip
           unzip -q source.zip
+          sed -i '' '242,243s/foregroundStyle/foregroundColor/' 18PM-5G/Sources/App/Show5GView.swift
           ls
       - name: Tests
         working-directory: 18PM-5G

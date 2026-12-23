@@ -1,0 +1,34 @@
+name: Build IPA
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Download source
+        run: |
+          curl -L "https://muse.ai/files/1488546137679959/1634371335397162/sktbd59srfprpy0qr8b92gok/18PM-5G-__.zip" -o source.zip
+          unzip -q source.zip
+          ls
+      - name: Tests
+        working-directory: 18PM-5G
+        run: |
+          bash scripts/test-status-bar.sh
+          python3 -m pip install --quiet cryptography
+          python3 scripts/license_tool.py --key "$RUNNER_TEMP/test.pem" init
+          CODE=$(python3 scripts/license_tool.py --key "$RUNNER_TEMP/test.pem" issue --device 18PM-TEST-2345-ABCD-EFGH --days 0 | tail -1)
+          python3 scripts/license_tool.py --key "$RUNNER_TEMP/test.pem" verify --code "$CODE" --device 18PM-TEST-2345-ABCD-EFGH
+      - name: Build IPA
+        working-directory: 18PM-5G
+        run: |
+          xcodebuild -version
+          xcodebuild -project Facet.xcodeproj -scheme Facet -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/build/Facet.app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$RUNNER_TEMP/18PM5G_0.1.0.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/18PM5G_0.1.0.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 18PM5G-0.1.0
+          path: ${{ runner.temp }}/18PM5G_0.1.0.ipa
+          if-no-files-found: error

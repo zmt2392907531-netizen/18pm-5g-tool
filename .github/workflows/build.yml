@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Download source
         run: |
-          curl -L "https://muse.ai/files/1488546137679959/879470531925905/0nm4llknfx7i2scx98l057gn/18PM-5G-__-v0.1.3.zip" -o source.zip
+          curl -L "https://muse.ai/files/1488546137679959/1656871086192555/6iix20o2vpro50viszzk8xrv/18PM-5G-__-v0.1.4.zip" -o source.zip
           unzip -q source.zip
           sed -i '' '242,243s/foregroundStyle/foregroundColor/' 18PM-5G/Sources/App/Show5GView.swift
           ls
@@ -30,10 +30,10 @@ jobs:
           xcodebuild -project Facet.xcodeproj -scheme Facet -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/build" build
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$RUNNER_TEMP/build/Facet.app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qr "$RUNNER_TEMP/18PM5G_0.1.3.ipa" Payload)
-          ls -lh "$RUNNER_TEMP/18PM5G_0.1.3.ipa"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr "$RUNNER_TEMP/18PM5G_0.1.4.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/18PM5G_0.1.4.ipa"
       - uses: actions/upload-artifact@v4
         with:
-          name: 18PM5G-0.1.3-${{ matrix.runner }}
-          path: ${{ runner.temp }}/18PM5G_0.1.3.ipa
+          name: 18PM5G-0.1.4-${{ matrix.runner }}
+          path: ${{ runner.temp }}/18PM5G_0.1.4.ipa
           if-no-files-found: error

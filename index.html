@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>18PM 5G 发码</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",sans-serif;background:#0b1220;color:#e8eef7;margin:0;padding:24px 16px}
+.card{max-width:480px;margin:0 auto;background:#131e33;border-radius:16px;padding:24px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:#8fa3bf;font-size:13px;margin-bottom:20px}
+label{display:block;font-size:13px;color:#8fa3bf;margin:14px 0 6px}
+input,select,textarea{width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #2a3a57;border-radius:10px;color:#e8eef7;padding:12px;font-size:15px}
+textarea{height:96px;word-break:break-all;font-size:13px}
+button{width:100%;margin-top:18px;background:#0ea5a4;color:#fff;border:0;border-radius:10px;padding:14px;font-size:16px;font-weight:600}
+button.copy{background:#223354;margin-top:10px}
+#msg{color:#f87171;font-size:13px;min-height:18px;margin-top:10px}
+</style></head><body>
+<div class="card">
+<h1>18PM 5G 发码</h1><div class="sub">输入密码和买家设备码，生成专属激活码</div>
+<label>发码密码</label><input id="pw" type="password" autocomplete="current-password">
+<label>买家设备码</label><input id="dev" placeholder="18PM-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters">
+<label>有效期</label><select id="days">
+<option value="0">永久</option><option value="30">30 天</option>
+<option value="90">90 天</option><option value="365">365 天</option></select>
+<button id="go">生成激活码</button>
+<div id="msg"></div>
+<label>激活码</label><textarea id="out" readonly placeholder="生成后显示在这里"></textarea>
+<button class="copy" id="copy">复制激活码</button>
+</div>
+<script>
+const BLOB="g49qeOWAyau0kQ9v/gkoCtlHlsDJm6G0yv1G2vdp2PpPas1+WpQe3TmlgCv59UcMKz0OqGuMnKO9MGesfZJF0pmlkX3jKx3rJWV0ew==";
+const q=(1n<<255n)-19n, l=(1n<<252n)+27742317777372353535851937790883648493n;
+const mod=(a,b=q)=>((a%b)+b)%b;
+function inv(x){let e=q-2n,r=1n,b=mod(x);while(e){if(e&1n)r=mod(r*b);b=mod(b*b);e>>=1n}return r}
+const d=mod(-121665n*inv(121666n)), I=(()=>{let e=(q-1n)/4n,r=1n,b=2n;while(e){if(e&1n)r=mod(r*b);b=mod(b*b);e>>=1n}return r})();
+function xrecover(y){const xx=mod((y*y-1n)*inv(d*y*y+1n));let x=(()=>{let e=(q+3n)/8n,r=1n,b=xx;while(e){if(e&1n)r=mod(r*b);b=mod(b*b);e>>=1n}return r})();if(mod(x*x-xx)!==0n)x=mod(x*I);if(x%2n!==0n)x=q-x;return x}
+const By=mod(4n*inv(5n)), B=[xrecover(By),By];
+function edwards(P,Q){const x1=P[0],y1=P[1],x2=Q[0],y2=Q[1];const t=mod(d*x1*x2*y1*y2);return[mod((x1*y2+x2*y1)*inv(1n+t)),mod((y1*y2+x1*x2)*inv(1n-t))]}
+function scalarmult(P,e){let Q=[0n,1n];while(e>0n){if(e&1n)Q=edwards(Q,P);P=edwards(P,P);e>>=1n}return Q}
+function encodeint(y){const b=new Uint8Array(32);for(let i=0;i<32;i++){b[i]=Number(y&255n);y>>=8n}return b}
+function encodepoint(P){const b=encodeint(P[1]);if(P[0]&1n)b[31]|=128;return b}
+function decodeint(b){let y=0n;for(let i=b.length-1;i>=0;i--)y=(y<<8n)|BigInt(b[i]);return y}
+const cat=(...as)=>{const t=as.reduce((s,a)=>s+a.length,0),o=new Uint8Array(t);let p=0;for(const a of as){o.set(a,p);p+=a.length}return o};
+async function sha512(b){return new Uint8Array(await crypto.subtle.digest("SHA-512",b))}
+async function sha256(b){return new Uint8Array(await crypto.subtle.digest("SHA-256",b))}
+async function sign(seed,msg){
+  const h=await sha512(seed);const aBytes=h.slice(0,32);
+  aBytes[0]&=248;aBytes[31]&=127;aBytes[31]|=64;
+  const a=decodeint(aBytes), A=encodepoint(scalarmult(B,a));
+  const r=mod(decodeint(await sha512(cat(h.slice(32),msg))),l);
+  const R=encodepoint(scalarmult(B,r));
+  const k=mod(decodeint(await sha512(cat(R,A,msg))),l);
+  const S=mod(r+k*a,l);
+  return cat(R,encodeint(S));
+}
+const b64url=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function decryptSeed(pw){
+  const raw=Uint8Array.from(atob(BLOB),c=>c.charCodeAt(0));
+  const salt=raw.slice(0,16),nonce=raw.slice(16,28),ct=raw.slice(28);
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:nonce},key,ct));
+}
+document.getElementById("go").onclick=async()=>{
+  const msg=document.getElementById("msg");msg.textContent="";
+  const pw=document.getElementById("pw").value;
+  const dev=document.getElementById("dev").value.replace(/\s+/g,"").toUpperCase();
+  const days=parseInt(document.getElementById("days").value,10);
+  if(!/^18PM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(dev)){msg.textContent="设备码格式不对，应为 18PM-XXXX-XXXX-XXXX-XXXX";return}
+  try{
+    const seed=await decryptSeed(pw);
+    const issued=Math.floor(Date.now()/1000), expires=days===0?0:issued+days*86400;
+    const hash=(await sha256(new TextEncoder().encode(dev))).slice(0,16);
+    const payload=new Uint8Array(26);payload[0]=1;payload.set(hash,1);
+    const dv=new DataView(payload.buffer);dv.setUint32(17,issued);dv.setUint32(21,expires);payload[25]=1;
+    const sig=await sign(seed,payload);
+    document.getElementById("out").value="18PM5G."+b64url(payload)+"."+b64url(sig);
+  }catch(e){msg.textContent="密码不对，或浏览器不支持";}
+};
+document.getElementById("copy").onclick=async()=>{
+  const out=document.getElementById("out");if(!out.value)return;
+  try{await navigator.clipboard.writeText(out.value);document.getElementById("msg").style.color="#34d399";document.getElementById("msg").textContent="已复制";}
+  catch(e){out.select();document.execCommand("copy");}
+};
+</script></body></html>
